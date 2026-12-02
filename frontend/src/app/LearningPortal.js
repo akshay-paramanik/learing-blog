@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "https://learing-blog.onrender.com/api";
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 const progressStorageKey = "learning-blog-progress";
 const starterTopics = [
   {
@@ -144,6 +144,7 @@ export default function LearningPortal({ initialView = "home", initialAuthMode =
   const [learnerProgress, setLearnerProgress] = useState([]);
   const [learnerProgressLoading, setLearnerProgressLoading] = useState(true);
   const [learnerProgressError, setLearnerProgressError] = useState("");
+  const [deletingLearnerId, setDeletingLearnerId] = useState(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -297,6 +298,20 @@ export default function LearningPortal({ initialView = "home", initialAuthMode =
       .then(({ users }) => setLearnerProgress(users))
       .catch((error) => setLearnerProgressError(error.message))
       .finally(() => setLearnerProgressLoading(false));
+  }
+
+  async function deleteLearner(learner) {
+    if (!window.confirm(`Delete ${learner.name}'s account and learning data? This cannot be undone.`)) return;
+    setDeletingLearnerId(learner.id);
+    try {
+      await request(`/admin/users/${learner.id}`, { method: "DELETE" });
+      setLearnerProgress((current) => current.filter((item) => item.id !== learner.id));
+      notify(`${learner.name}'s account was deleted.`);
+    } catch (error) {
+      notify(error.message);
+    } finally {
+      setDeletingLearnerId(null);
+    }
   }
 
   function notify(text) {
@@ -582,6 +597,8 @@ export default function LearningPortal({ initialView = "home", initialAuthMode =
           learnerProgressLoading={learnerProgressLoading}
           learnerProgressError={learnerProgressError}
           refreshLearnerProgress={refreshLearnerProgress}
+          deletingLearnerId={deletingLearnerId}
+          deleteLearner={deleteLearner}
           updateField={updateAdminForm}
           updateLesson={updateAdminLesson}
           addLesson={() => updateAdminForm("lessons", [...adminForm.lessons, emptyLesson()])}
@@ -907,6 +924,8 @@ function AdminView({
   learnerProgressLoading,
   learnerProgressError,
   refreshLearnerProgress,
+  deletingLearnerId,
+  deleteLearner,
   updateField,
   updateLesson,
   addLesson,
@@ -921,7 +940,7 @@ function AdminView({
       <div className="lp-page-heading"><div><p className="lp-kicker">ADMINISTRATION</p><h1>Admin dashboard</h1><p>Manage your learning library and keep track of learner progress.</p></div><span className="lp-admin-badge">ADMIN ACCESS</span></div>
       <nav className="lp-admin-tabs" aria-label="Admin dashboard sections">
         <button className={section === "topics" ? "is-active" : ""} aria-pressed={section === "topics"} onClick={() => onSectionChange("topics")}>Manage topics</button>
-        <button className={section === "progress" ? "is-active" : ""} aria-pressed={section === "progress"} onClick={() => onSectionChange("progress")}>Learner progress</button>
+        <button className={section === "progress" ? "is-active" : ""} aria-pressed={section === "progress"} onClick={() => onSectionChange("progress")}>Users &amp; progress</button>
       </nav>
       {section === "topics" ? <>
         <div className="lp-admin-metrics"><div><span>PUBLISHED TOPICS</span><strong>{topics.length}</strong></div><div><span>LESSONS IN LIBRARY</span><strong>{topics.reduce((total, topic) => total + (topic.lessons?.length || 0), 0)}</strong></div><div><span>CATEGORIES</span><strong>{new Set(topics.map((topic) => topic.category || "General")).size}</strong></div></div>
@@ -959,19 +978,21 @@ function AdminView({
         loading={learnerProgressLoading}
         error={learnerProgressError}
         onRefresh={refreshLearnerProgress}
+        deletingLearnerId={deletingLearnerId}
+        onDeleteLearner={deleteLearner}
       />}
     </div>
   );
 }
 
-function LearnerProgressView({ users, loading, error, onRefresh }) {
+function LearnerProgressView({ users, loading, error, onRefresh, deletingLearnerId, onDeleteLearner }) {
   const activeLearners = users.filter((user) => user.completedLessons > 0).length;
   const completedLessons = users.reduce((total, user) => total + user.completedLessons, 0);
 
   return (
     <section className="lp-learners">
       <div className="lp-learners-heading">
-        <div><p className="lp-kicker">LEARNER OVERVIEW</p><h2>Progress by learner</h2><p>Review completed lessons for each learner account.</p></div>
+        <div><p className="lp-kicker">USER MANAGEMENT</p><h2>Users and learning progress</h2><p>Review each learner account, track lesson progress, or remove an account.</p></div>
         <button className="lp-secondary-button" type="button" onClick={onRefresh} disabled={loading}>{loading ? "Refreshing..." : "Refresh progress"} <span aria-hidden="true">↻</span></button>
       </div>
       <div className="lp-admin-metrics">
@@ -1006,6 +1027,16 @@ function LearnerProgressView({ users, loading, error, onRefresh }) {
                       </div>
                     );
                   }) : <p className="lp-learner-no-progress">No lesson progress recorded yet.</p>}
+                  <div className="lp-learner-actions">
+                    <button
+                      className="lp-delete-user-button"
+                      type="button"
+                      disabled={Boolean(deletingLearnerId)}
+                      onClick={() => onDeleteLearner(user)}
+                    >
+                      {deletingLearnerId === user.id ? "Deleting..." : "Delete learner"}
+                    </button>
+                  </div>
                 </div>
               </details>
             );

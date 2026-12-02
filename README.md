@@ -1,100 +1,85 @@
-# learning/blog
+# Learning Blog
 
-learning/blog is an online learning platform. Administrators publish structured courses, and learners explore the course material, read lessons, and add a practice schedule to their personal learning plan.
+Learning Blog is a full-stack learning portal. Learners can explore a course catalog, study lessons, track their progress, and plan when to work on selected courses. Administrators manage course content and learner accounts from a protected dashboard.
 
-## How Learning Works
+## Features
 
-Adding a course is only the admin setup step. The learner journey is:
+### Learners
 
-1. **Open the catalog**
+- Browse the course catalog and filter by category or search by course details and skills.
+- View course descriptions, level, duration, skills, learning outcomes, and lesson roadmaps.
+- Register, sign in, and view account details.
+- Read lessons and mark them complete or in progress.
+- Track completed lessons and overall learning progress.
+- Save a personal course plan with selected skills, study date, and time.
+- Review planned courses and cancel their own selections.
+- Keep lesson progress in the browser when using the catalog while signed out; signed-in progress is saved to the account.
 
-	Visit the home page. Courses are loaded from MongoDB through `GET /api/catalog`.
+### Administrators
 
-2. **Choose a course**
+- Publish, edit, and delete catalog courses and their lessons.
+- Review all learner accounts, including learners with no recorded progress.
+- Inspect each learner's completed lessons and per-course progress.
+- Delete a learner account. The learner's saved course selections and study-progress records are deleted with it. Administrator accounts cannot be deleted through this feature.
 
-	Open a course card to see its description, skill tags, level, duration, learning outcomes, and lesson roadmap.
+## Tech Stack
 
-3. **Read the lessons**
+- **Frontend:** Next.js, React
+- **Backend:** Node.js, Express
+- **Database:** MongoDB with Mongoose
+- **Authentication:** JWT in an HTTP-only cookie, with administrator-only route protection
+- **Course images:** Cloudinary
 
-	Select a lesson from the roadmap. Each lesson includes a title, a short goal, practical content, and an estimated time.
-
-4. **Understand the result**
-
-	Read the “By the end, you can” section before enrolling. It tells the learner what they should be able to do after finishing the course.
-
-5. **Create a learning plan**
-
-	Choose a learning date and time, then select **Add to my learning**. The selection is stored in MongoDB and connected to the logged-in user.
-
-6. **Return to My learning**
-
-	The learner can view selected courses, learning dates and times, and covered skills.
-
-7. **Cancel a selection**
-
-	A learner can cancel only their own course selection. Cancelling removes the scheduled selection; it does not delete the course from the catalog.
-
-## Admin Workflow
-
-1. Log in with an administrator account.
-2. Open **Admin desk**.
-3. Publish a course with its name, description, level, duration, outcomes, and skills.
-4. Add at least one lesson. In the admin form, enter one lesson per line using:
-
-	```text
-	Lesson title | Short summary | Practical lesson content | 30
-	```
-
-	The last value is the estimated number of minutes.
-5. Review or remove catalog courses from the admin course management area.
-
-The course catalog and learner selections are separate MongoDB collections:
-
-- `CourseCatalog`: reusable learning material published by admins.
-- `Course`: a learner's personal selection, date, time, and covered skills.
-
-## Demo Accounts
-
-The seed command creates these development accounts:
+## Project Structure
 
 ```text
-Admin
-Email: admin@learningblog.dev
-Password: Admin123!
-
-Learner
-Email: learner@learningblog.dev
-Password: Learner123!
+backend/
+  controllers/     API handlers
+  middleware/      Authentication and authorization
+  models/          MongoDB models
+  routes/           Express routes
+  config/           Database and Cloudinary configuration
+frontend/
+  src/app/          Next.js routes and learning portal UI
 ```
-
-Change these credentials before using the project outside local development.
 
 ## Setup
 
+### Requirements
+
+- Node.js and npm
+- MongoDB
+- Cloudinary credentials (used by the seed script to upload course images)
+
 ### Backend
 
-Create `backend/.env` with:
+Create `backend/.env` using `backend/.env.example` as a template:
 
 ```env
 PORT=5000
-MONGODB_URI=your-mongodb-connection-string
-JWT_SECRET=your-long-random-jwt-secret
+MONGODB_URI=mongodb://127.0.0.1:27017/learing_blog
+JWT_SECRET=replace-with-a-long-random-secret
 JWT_EXPIRES_IN=7d
 CLOUDINARY_CLOUD_NAME=your-cloud-name
 CLOUDINARY_API_KEY=your-api-key
 CLOUDINARY_API_SECRET=your-api-secret
 ```
 
-Install dependencies and seed MongoDB:
+Install dependencies and start the API:
 
 ```bash
 cd backend
 npm install
-npm run seed
 npm run dev
 ```
 
-The seed command creates catalog records, practical lesson content, learner selections, and Cloudinary course images. It does not use a JSON data file.
+The API listens on port `5000` by default. To load the development catalog and demo accounts, run:
+
+```bash
+npm run seed
+```
+
+**Development only:** seeding clears and recreates the course catalog and learner course selections. Do not run it against a database containing data you need to keep.
 
 ### Frontend
 
@@ -106,39 +91,52 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000). The frontend uses `http://localhost:5000/api` by default. Set `NEXT_PUBLIC_API_URL` if the backend is hosted at another URL.
 
-The frontend calls the backend at `http://localhost:5000/api` by default. To use another API URL, set `NEXT_PUBLIC_API_URL`.
+## Demo Accounts
 
-## Routes
+The seed script creates these development accounts:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Administrator | `admin@learningblog.dev` | `Admin123!` |
+| Learner | `learner@learningblog.dev` | `Learner123!` |
+
+Change these credentials and use a strong `JWT_SECRET` before deploying outside local development.
+
+## Application Routes
 
 ### Frontend
 
 | Route | Purpose |
 | --- | --- |
-| `/` | Public course catalog and discovery |
-| `/login` | Learner or admin login |
-| `/register` | Learner registration |
-| `/learning` | Learner's selected courses |
+| `/` | Course catalog, discovery, and lesson reader |
+| `/login` | Sign in |
+| `/register` | Create a learner account |
+| `/learning` | Personal course plan and learning progress |
 | `/profile` | Account information |
-| `/admin` | Admin course management |
+| `/admin` | Admin course management and users/progress dashboard |
 
-### Backend
+### Backend API
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/catalog` | Public MongoDB course catalog |
+| `GET` | `/api/catalog` | Read the public course catalog |
 | `POST` | `/api/auth/register` | Register a learner |
-| `POST` | `/api/auth/login` | Log in with JWT cookie |
-| `POST` | `/api/auth/logout` | Clear the JWT cookie |
-| `GET` | `/api/auth/me` | Get the logged-in user |
-| `POST` | `/api/courses` | Add a course to the learner's plan |
-| `GET` | `/api/courses` | Get the learner's own selections |
-| `DELETE` | `/api/courses/:id` | Cancel the learner's own selection |
-| `POST` | `/api/admin/courses` | Publish a catalog course |
-| `GET` | `/api/admin/courses` | List catalog courses as admin |
-| `PUT` | `/api/admin/courses/:id` | Update a catalog course |
-| `DELETE` | `/api/admin/courses/:id` | Delete a catalog course |
+| `POST` | `/api/auth/login` | Sign in |
+| `POST` | `/api/auth/logout` | Sign out |
+| `GET` | `/api/auth/me` | Get the signed-in account |
+| `POST` | `/api/courses` | Add a course to the signed-in learner's plan |
+| `GET` | `/api/courses` | List the signed-in learner's course selections |
+| `DELETE` | `/api/courses/:id` | Cancel the signed-in learner's own selection |
+| `GET` | `/api/courses/progress` | Get the signed-in learner's lesson progress |
+| `PUT` | `/api/courses/progress/:topicId` | Update a lesson's completion state |
+| `GET` | `/api/admin/courses` | List catalog courses (admin only) |
+| `POST` | `/api/admin/courses` | Publish a catalog course (admin only) |
+| `PUT` | `/api/admin/courses/:id` | Update a catalog course (admin only) |
+| `DELETE` | `/api/admin/courses/:id` | Delete a catalog course (admin only) |
+| `GET` | `/api/admin/users/progress` | List learner accounts and their progress (admin only) |
+| `DELETE` | `/api/admin/users/:id` | Delete a learner and their saved learning data (admin only) |
 
 ## Validation
 
@@ -148,4 +146,4 @@ npm run lint
 npm run build
 ```
 
-The current backend test script is a placeholder and does not contain automated tests.
+The backend's current `npm test` script is a placeholder; automated backend tests are not configured yet.

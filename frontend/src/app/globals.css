@@ -299,6 +299,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 .lp-learner-topic span, .lp-learner-topic > small { color: var(--lp-muted); font-size: 9px; white-space: nowrap; }
 .lp-learner-topic > small { text-align: right; }
 .lp-learner-no-progress { margin: 0; color: var(--lp-muted); font-size: 10px; }
+.lp-learner-actions { display: flex; justify-content: flex-end; border-top: 1px solid var(--lp-line); padding-top: 12px; }
+.lp-delete-user-button { border: 1px solid #d8aaa1; padding: 7px 10px; background: transparent; color: #ad5140; font-size: 10px; font-weight: 650; }
+.lp-delete-user-button:hover:not(:disabled) { background: #fff3ef; }
+.lp-delete-user-button:disabled { cursor: wait; opacity: .6; }
 .lp-profile-role { display: inline-block; margin-top: 22px; }
 .lp-admin-loading { display: grid; min-height: 40vh; place-items: center; color: var(--lp-muted); font-size: 12px; }
 @media (max-width: 900px) {

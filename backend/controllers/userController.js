@@ -1,5 +1,8 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const mongoose = require("mongoose");
+const Course = require("../models/Course");
+const StudyProgress = require("../models/StudyProgress");
 const User = require("../models/User");
 
 const authCookieName = "token";
@@ -93,4 +96,27 @@ function getInfo(req, res) {
   return res.json({ user: publicUser(req.user) });
 }
 
-module.exports = { register, login, logout, getInfo };
+async function deleteLearner(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(404).json({ message: "Learner not found" });
+  }
+
+  try {
+    const user = await User.findOne({ _id: req.params.id, admin: { $ne: true } });
+    if (!user) {
+      return res.status(404).json({ message: "Learner not found" });
+    }
+
+    await Promise.all([
+      Course.deleteMany({ user: user._id }),
+      StudyProgress.deleteMany({ user: user._id }),
+    ]);
+    await user.deleteOne();
+
+    return res.json({ message: "Learner deleted successfully" });
+  } catch (error) {
+    return res.status(500).json({ message: "Unable to delete learner" });
+  }
+}
+
+module.exports = { register, login, logout, getInfo, deleteLearner };
